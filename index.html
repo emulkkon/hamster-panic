@@ -122,7 +122,7 @@ button {
   body {
     grid-template-columns: clamp(92px,15vw,150px) minmax(0,1fr);
     grid-template-rows: auto minmax(0,1fr);
-    padding-right: env(safe-area-inset-right);
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   }
   header {
     grid-column: 1;
@@ -395,6 +395,7 @@ button {
   .hud-item { display: block; }
   .hud-item + .hud-item::before { content: none; }
 }
+#gameOver form[hidden], #results table[hidden] { display: none; }
 </style>
 <header>
 <span id="hud">
@@ -415,12 +416,13 @@ button {
 <h2 id="overTitle">GAME OVER</h2>
 <p id="overScore">
 </p>
-<label for="playerName">Enter your name</label>
-<form id="scoreForm">
+<p id="overStatus" aria-live="polite"></p>
+<label id="nameLabel" for="playerName" hidden>Enter your name</label>
+<form id="scoreForm" hidden>
 <input id="playerName" aria-label="Player name" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="NAME" required>
 <button type="submit">Save</button>
 </form>
-<button id="skipScore">Skip</button>
+<button id="skipScore">Continue</button>
 </section>
 </div>
 <div id="rotate">Rotate your phone to landscape to play.</div>
@@ -481,12 +483,7 @@ button {
 </div>
 <script>
 const c = document.querySelector('#c'), g = c.getContext('2d'), hud = document.querySelector('#hud');
-let mobile = matchMedia('(pointer:coarse)').matches, paused = false, pauseAt = 0, grab = null, ox = 0, oy = 0, best = 0;
-try {
-    best = Number(localStorage.getItem('hamsterBest') || 0);
-}
-catch (e) { }
-;
+let mobile = matchMedia('(pointer:coarse)').matches, paused = false, pauseAt = 0, grab = null, ox = 0, oy = 0;
 let waiting = false;
 let deadline = 0, bonus = null, fleeing = false, timedOut = false, popped = false, hum = null;
 let door = false, captives = [], roundSize = 10;
@@ -520,13 +517,6 @@ function collisions(now) { for (let pass = 0; pass < 4; pass++)
                 a.coast = b.coast = now + 900;
             }
         } }
-function updateBest() { if (score > best) {
-    best = score;
-    try {
-        localStorage.setItem('hamsterBest', best);
-    }
-    catch (e) { }
-} }
 function humSync() { let on = ac && active && !paused && !muted && until; if (on && !hum) {
     let o = ac.createOscillator(), a = ac.createGain();
     o.type = 'triangle';
@@ -666,7 +656,6 @@ function frame(now) { let dt = Math.min(.04, (now - last) / 1000 || 0); last = n
     if (until && !popped && now >= until - 1000 && until - 1000 <= deadline) {
         popped = true;
         score += inside * 100 + (inside - 1) * inside * 25;
-        updateBest();
         inside = 0;
         captives = [];
         flash = now + 1800;
@@ -713,8 +702,7 @@ function frame(now) { let dt = Math.min(.04, (now - last) / 1000 || 0); last = n
         if (paid > bonus.paid) {
             score += (paid - bonus.paid) * 20;
             bonus.paid = paid;
-            updateBest();
-            if (ac)
+                if (ac)
                 tone(88, ac.currentTime, .045, 'square', .045);
         }
         if (paid === bonus.seconds && !until && now > flash && now - bonus.start > 500) {
@@ -862,18 +850,10 @@ function introSchedule() { if (!introOpen || !ac || ac.state !== 'running')
 } }
 let introEnabled = true, resultsShown = false, submitted = false, runId = 0;
 const $ = id => document.getElementById(id);
-let localScores = [];
-try {
-    localScores = JSON.parse(localStorage.getItem('hamsterScoresV1') || '[]');
-    if (!Array.isArray(localScores))
-        localScores = [];
-}
-catch (e) { }
 const cleanName = v => String(v).toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 8);
 const rank = rows => rows.filter(r => r && typeof r.name === 'string' && cleanName(r.name) === r.name && r.name && Number.isFinite(r.score) && Number.isFinite(r.level)).sort((a, b) => b.score - a.score || b.level - a.level).slice(0, 10);
-localScores = rank(localScores);
-// Optional future Firebase adapter: implement async list() and save(entry).
-// Local scores are always retained; remote errors never prevent play.
+// Firebase arcade leaderboard: one immutable record per submitted run.
+// Remote errors never prevent play.
 const firebaseConfig = {
     apiKey: "AIzaSyCNrQZyDK5rPC9ZydGCD3kEcggTX_6RQ-I",
     authDomain: "hamster-panic.firebaseapp.com",
@@ -918,46 +898,23 @@ async function dbRequest(path, params = {}, body) {
 }
 const scoreBackend = firebaseConfig.apiKey && firebaseConfig.databaseURL ? {
     async list() { return Object.values(await dbRequest('highscores', { orderBy: '"score"', limitToLast: '10' }) || {}); },
-    async save(entry) { if (entry.score <= 0)
-        return; const { uid } = await identity(); const path = 'highscores/' + encodeURIComponent(uid); const old = await dbRequest(path); if (old && old.score >= entry.score)
-        return; try {
-        await dbRequest(path, {}, { ...entry, date: { '.sv': 'timestamp' } });
+    async save(entry) {
+        const { uid } = await identity();
+        const key = uid + '_' + crypto.randomUUID();
+        await dbRequest('highscores/' + encodeURIComponent(key), {}, {
+            ...entry, uid, date: { '.sv': 'timestamp' }
+        });
     }
-    catch (e) {
-        const current = await dbRequest(path);
-        if (!current || current.score < entry.score)
-            throw e;
-    } }
 } : null;
 function renderScores(rows) { $('scoreRows').replaceChildren(); rank(rows).forEach((r, i) => { let tr = document.createElement('tr'); for (let v of [i + 1, r.name, r.level, r.score]) {
     let td = document.createElement('td');
     td.textContent = v;
     tr.append(td);
 } $('scoreRows').append(tr); }); }
-async function refreshScores(id, entry) {
-    if (id !== runId || !resultsShown)
-        return;
-    renderScores(localScores);
-    $('scoreTitle').textContent = 'LOCAL HIGH SCORES';
-    $('resultStatus').textContent = '';
-    if (!scoreBackend)
-        return;
-    $('resultStatus').textContent = 'Connecting...';
-    try {
-        if (entry)
-            await scoreBackend.save(entry);
-        const rows = await scoreBackend.list();
-        if (id === runId && resultsShown) {
-            renderScores(rows);
-            $('scoreTitle').textContent = 'GLOBAL HIGH SCORES';
-            $('resultStatus').textContent = '';
-        }
-    }
-    catch (e) {
-        if (id === runId && resultsShown) {
-            $('resultStatus').textContent = 'Global scores unavailable - local scores';
-        }
-    }
+let leaderboardRows = null;
+function qualifies(rows, points) {
+    const top = rank(rows);
+    return top.length < 10 || points > top[9].score;
 }
 function soundIcon() { let on = introEnabled; $('introSound').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9z"/>' + (on ? '<path d="M15 8q5 4 0 8M18 5q8 7 0 14"/>' : '<path d="m16 9 6 6m0-6-6 6"/>') + '</svg>'; $('introSound').title = $('introSound').ariaLabel = on ? 'Mute music' : 'Enable music'; $('introSound').setAttribute('aria-pressed', String(!on)); }
 function stopIntro() { clearInterval(introTimer); introTimer = null; if (introBus) {
@@ -992,25 +949,86 @@ function startAgain() { runId++; resultsShown = false; submitted = false; introO
     full(); }
 $('introStart').onclick = startAgain;
 $('again').onclick = startAgain;
-function showResults() { resultsShown = true; if (ac && !muted) {
-    let t = ac.currentTime + .12;
-    [67, 64, 61, 55, 43].forEach((n, i) => tone(n, t + i * .16, i === 4 ? .65 : .14, 'square', .065));
-    tone(31, t + .64, .65, 'triangle', .11);
-} submitted = false; grab = null; $('gameOver').hidden = false; $('start').disabled = true; $('overScore').textContent = `Score: ${score} | Level: ${level}`; try {
-    $('playerName').value = cleanName(localStorage.getItem('hamsterPlayer') || '');
+async function showResults() {
+    resultsShown = true;
+    if (ac && !muted) {
+        let t = ac.currentTime + .12;
+        [67, 64, 61, 55, 43].forEach((n, i) => tone(n, t + i * .16, i === 4 ? .65 : .14, 'square', .065));
+        tone(31, t + .64, .65, 'triangle', .11);
+    }
+    submitted = false;
+    grab = null;
+    leaderboardRows = null;
+    const id = runId;
+    $('gameOver').hidden = false;
+    $('start').disabled = true;
+    $('overScore').textContent = `Score: ${score} | Level: ${level}`;
+    $('nameLabel').hidden = $('scoreForm').hidden = true;
+    $('skipScore').textContent = 'Continue';
+    $('overStatus').textContent = 'Checking global high scores...';
+    try {
+        if (!scoreBackend) throw new Error('Unavailable');
+        const rows = await scoreBackend.list();
+        if (id !== runId || submitted) return;
+        leaderboardRows = rows;
+        if (qualifies(rows, score)) {
+            $('overStatus').textContent = 'New high score!';
+            $('playerName').value = '';
+            try { $('playerName').value = cleanName(localStorage.getItem('hamsterPlayer') || ''); } catch (e) {}
+            $('nameLabel').hidden = $('scoreForm').hidden = false;
+            $('skipScore').textContent = 'Skip';
+        } else {
+            $('overStatus').textContent = 'Not in the global TOP 10';
+        }
+    } catch (e) {
+        if (id === runId && !submitted) $('overStatus').textContent = 'Global high scores unavailable';
+    }
 }
-catch (e) { } }
-function showLeaderboard(entry) { $('gameOver').hidden = true; introOpen = true; introEnabled = !muted; soundIcon(); $('intro').hidden = false; $('introStart').hidden = true; $('results').hidden = false; $('finalScore').textContent = `Final score: ${score}`; refreshScores(runId, entry); introAudio(); }
-$('skipScore').onclick = () => { if (!resultsShown || submitted)
-    return; submitted = true; showLeaderboard(); };
+function showLeaderboard(rows, status = '') {
+    $('gameOver').hidden = true;
+    introOpen = true;
+    introEnabled = !muted;
+    soundIcon();
+    $('intro').hidden = false;
+    $('introStart').hidden = true;
+    $('results').hidden = false;
+    $('scoreTitle').textContent = rows === null ? 'GAME OVER' : 'GLOBAL HIGH SCORES';
+    $('finalScore').textContent = `Final score: ${score}`;
+    $('scoreRows').closest('table').hidden = rows === null;
+    renderScores(rows || []);
+    $('resultStatus').textContent = status;
+    introAudio();
+}
+$('skipScore').onclick = () => {
+    if (!resultsShown || submitted) return;
+    submitted = true;
+    showLeaderboard(leaderboardRows, leaderboardRows === null ? 'Global high scores unavailable' : '');
+};
 $('playerName').oninput = e => { e.target.value = cleanName(e.target.value); };
-$('scoreForm').onsubmit = e => { e.preventDefault(); if (submitted || !resultsShown)
-    return; let name = cleanName($('playerName').value); if (!name)
-    return; submitted = true; let entry = { name, score, level, date: Date.now() }; localScores = rank([...localScores, entry]); try {
-    localStorage.setItem('hamsterScoresV1', JSON.stringify(localScores));
-    localStorage.setItem('hamsterPlayer', name);
-}
-catch (e) { } showLeaderboard(entry); };
+$('scoreForm').onsubmit = async e => {
+    e.preventDefault();
+    if (submitted || !resultsShown || $('scoreForm').hidden) return;
+    const name = cleanName($('playerName').value);
+    if (!name) return;
+    submitted = true;
+    const id = runId, entry = { name, score, level };
+    showLeaderboard(null, 'Checking global high scores...');
+    try {
+        const rows = await scoreBackend.list();
+        if (id !== runId) return;
+        if (!qualifies(rows, entry.score)) {
+            showLeaderboard(rows, 'Not in the global TOP 10');
+            return;
+        }
+        await scoreBackend.save(entry);
+        try { localStorage.setItem('hamsterPlayer', name); } catch (e) {}
+        if (id !== runId) return;
+        const updated = await scoreBackend.list();
+        if (id === runId) showLeaderboard(updated, 'Score saved globally');
+    } catch (e) {
+        if (id === runId) showLeaderboard(null, 'Global high scores unavailable');
+    }
+};
 // Browsers may require a first user gesture before audio can start.
 // Touch activation is normally granted on pointerup/touchend, not pointerdown.
 function unlockIntro(e) {
