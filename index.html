@@ -427,6 +427,40 @@ button {
 @media (prefers-reduced-motion: reduce) {
     #scoreTitle.rainbow-title { animation: none; }
 }
+
+/* Mobile landscape: controls first, HUD second, full-width field below. */
+@media (pointer: coarse) and (orientation: landscape) {
+  body {
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    --right-guard: max(env(safe-area-inset-right), calc(22.925373px + (100vw - var(--left-guard)) * 0.0447761194));
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  footer {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 8px 4px 0;
+  }
+  header {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 4px 0;
+  }
+  #hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    width: auto;
+  }
+  .hud-item { white-space: nowrap; }
+  main {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
 </style>
 <header>
 <span id="hud">
@@ -491,7 +525,7 @@ button {
 <button id="again">Play again</button>
 </section>
 </div>
-<span id="introVersion">v7.5</span>
+<span id="introVersion">v7.6</span>
 <div id="introTools">
 <button id="introSound" aria-label="Mute music" title="Mute music">
 </button>
