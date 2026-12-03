@@ -4,7 +4,7 @@
   "short_name": "Hamster Panic",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#242036",
   "theme_color": "#242036",

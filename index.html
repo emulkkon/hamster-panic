@@ -520,6 +520,16 @@ button, #introTools button, #introStart {
   #introTools { bottom: auto; top: calc(100% + 8px); }
   #intro { padding-bottom: 56px; }
 }
+
+/* iPhone installation guidance, independent of the game layout. */
+#iosInstall { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #080713bb; padding: 12px; }
+#iosInstall[hidden] { display: none; }
+#iosInstall section { width: min(94%, 440px); max-height: 100%; overflow: auto; background: #16112b; color: #ffe078; border: 2px solid #ffe078; border-radius: 6px; padding: clamp(10px, 3vmin, 20px); font-size: clamp(12px, 3vmin, 16px); }
+#iosInstall h2 { margin: 0 0 8px; text-align: center; font-size: 1.25em; }
+#iosInstall p { margin: 8px 0; }
+#iosInstall ol { padding-left: 24px; margin: 8px 0; }
+#iosInstall li { margin: 5px 0; }
+#iosInstallClose { display: block; margin: 12px auto 0; }
 </style>
 <header>
 <span id="hud">
@@ -584,7 +594,7 @@ button, #introTools button, #introStart {
 <button id="again">Play again</button>
 </section>
 </div>
-<span id="introVersion">v8.0</span>
+<span id="introVersion">v8.2</span>
 <div id="introTools">
 <button id="introStart">Play</button>
 <button id="introSound" aria-label="Mute music" title="Mute music">
@@ -606,6 +616,19 @@ button, #introTools button, #introStart {
 </section>
 </div>
 </div>
+</div>
+<div id="iosInstall" hidden>
+<section role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
+<h2 id="iosInstallTitle">BETTER ON IPHONE!</h2>
+<p>Install Hamster Panic for a better gaming experience without browser bars.</p>
+<ol>
+<li>Tap Share in Safari.</li>
+<li>Select Add to Home Screen.</li>
+<li>Enable Open as Web App if shown, then tap Add.</li>
+<li>Launch Hamster Panic from your Home Screen.</li>
+</ol>
+<button id="iosInstallClose">Continue in browser</button>
+</section>
 </div>
 <script>
 const c = document.querySelector('#c'), g = c.getContext('2d'), hud = document.querySelector('#hud');
@@ -700,7 +723,7 @@ function cook() { if (!active || paused || waiting || bonus || fleeing)
     popped = false;
 } }
 async function full() { try {
-    if (!document.fullscreenElement)
+    if (!isStandalone() && !document.fullscreenElement && document.documentElement.requestFullscreen)
         await document.documentElement.requestFullscreen();
     if (mobile && screen.orientation?.lock)
         await screen.orientation.lock('landscape');
@@ -1196,6 +1219,25 @@ else if (e.key === 'Tab') {
 } });
 soundIcon();
 introAudio();
+// Show manual installation guidance only on iPhone, outside standalone mode.
+const iosInstall = $('iosInstall');
+const isIPhone = /iPhone/i.test(navigator.userAgent);
+const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement);
+function closeIosInstall() {
+    iosInstall.hidden = true;
+    $('intro').inert = false;
+    $('introStart').focus();
+}
+$('iosInstallClose').onclick = closeIosInstall;
+iosInstall.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeIosInstall(); }
+    if (e.key === 'Tab') { e.preventDefault(); $('iosInstallClose').focus(); }
+});
+if (isIPhone && !isStandalone()) {
+    iosInstall.hidden = false;
+    $('intro').inert = true;
+    $('iosInstallClose').focus();
+}
 // PWA registration is optional and never blocks the game.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => {
