@@ -122,7 +122,11 @@ button {
   body {
     grid-template-columns: clamp(92px,15vw,150px) minmax(0,1fr);
     grid-template-rows: auto minmax(0,1fr);
-    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    --left-guard: max(24px, env(safe-area-inset-left));
+    --sidebar-width: clamp(92px, 15vw, 150px);
+    /* Extra right guard equals the rendered width of the 45-unit EXIT strip. */
+    --right-guard: max(env(safe-area-inset-right), calc(22.925373px + (100vw - var(--left-guard) - var(--sidebar-width)) * 0.0447761194));
+    padding: max(48px, env(safe-area-inset-top)) var(--right-guard) 0 var(--left-guard);
   }
   header {
     grid-column: 1;
@@ -321,6 +325,17 @@ button {
 #gameOver button {
   min-height: 32px;
 }
+#introVersion {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 10px monospace;
+  color: #ffffff99;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  z-index: 2;
+}
 #introTools {
   position: absolute;
   right: 2%;
@@ -396,6 +411,22 @@ button {
   .hud-item + .hud-item::before { content: none; }
 }
 #gameOver form[hidden], #results table[hidden] { display: none; }
+/* Stepped C64-style rainbow colours, without hiding the title. */
+#scoreTitle.rainbow-title {
+    animation: scoreRainbow 2.8s steps(1, end) infinite;
+}
+@keyframes scoreRainbow {
+    0% { color: #ff6666; }
+    14.285% { color: #ffad55; }
+    28.57% { color: #ffe078; }
+    42.855% { color: #80ff80; }
+    57.14% { color: #66eaff; }
+    71.425% { color: #9999ff; }
+    85.71% { color: #ff88ee; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #scoreTitle.rainbow-title { animation: none; }
+}
 </style>
 <header>
 <span id="hud">
@@ -460,6 +491,7 @@ button {
 <button id="again">Play again</button>
 </section>
 </div>
+<span id="introVersion">v7.5</span>
 <div id="introTools">
 <button id="introSound" aria-label="Mute music" title="Mute music">
 </button>
@@ -992,7 +1024,8 @@ function showLeaderboard(rows, status = '') {
     $('intro').hidden = false;
     $('introStart').hidden = true;
     $('results').hidden = false;
-    $('scoreTitle').textContent = rows === null ? 'GAME OVER' : 'GLOBAL HIGH SCORES';
+    $('scoreTitle').textContent = rows === null ? 'GAME OVER' : 'HIGH SCORES';
+    $('scoreTitle').classList.toggle('rainbow-title', rows !== null);
     $('finalScore').textContent = `Final score: ${score}`;
     $('scoreRows').closest('table').hidden = rows === null;
     renderScores(rows || []);
@@ -1024,7 +1057,7 @@ $('scoreForm').onsubmit = async e => {
         try { localStorage.setItem('hamsterPlayer', name); } catch (e) {}
         if (id !== runId) return;
         const updated = await scoreBackend.list();
-        if (id === runId) showLeaderboard(updated, 'Score saved globally');
+        if (id === runId) showLeaderboard(updated);
     } catch (e) {
         if (id === runId) showLeaderboard(null, 'Global high scores unavailable');
     }
