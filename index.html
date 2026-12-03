@@ -579,7 +579,7 @@ button, #introTools button, #introStart {
 <button id="again">Play again</button>
 </section>
 </div>
-<span id="introVersion">v7.10</span>
+<span id="introVersion">v7.11</span>
 <div id="introTools">
 <button id="introStart">Play</button>
 <button id="introSound" aria-label="Mute music" title="Mute music">
@@ -659,7 +659,7 @@ function ding() { if (ac) {
 } }
 function escapeLimit() { return Math.min(15, Math.floor(roundSize / 2)); }
 function ready() { fleeing = false; waiting = true; deadline = 0; grab = null; document.querySelector("#readyTitle").textContent = `Level ${level} - Get ready!`; document.querySelector("#ready").hidden = false; document.querySelector("#pause").disabled = true; humSync(); }
-document.querySelector("#levelStart").onclick = () => { audio(); waiting = false; deadline = performance.now() + 90000; document.querySelector("#ready").hidden = true; document.querySelector("#pause").disabled = false; last = performance.now(); };
+document.querySelector("#levelStart").onclick = () => { if (mobile && !document.fullscreenElement) full(); audio(); waiting = false; deadline = performance.now() + 90000; document.querySelector("#ready").hidden = true; document.querySelector("#pause").disabled = false; last = performance.now(); };
 function reset() { deadline = 0; bonus = null; fleeing = false; timedOut = false; popped = false; paused = false; document.querySelector("#pause").textContent = "Pause"; grab = null; score = escaped = inside = until = flash = 0; level = 1; door = false; captives = []; roundSize = 10; mice = []; for (let i = 0; i < 10; i++)
     add(); active = true; document.querySelector("#start").textContent = "New game"; spawn = 0; audio(); ready(); }
 function audio() { if (!ac)
@@ -725,7 +725,13 @@ else {
     if (ac)
         next = ac.currentTime + .03;
 } document.querySelector('#pause').textContent = paused ? 'Resume' : 'Pause'; }
-document.querySelector('#pause').onclick = togglePause;
+document.querySelector('#pause').onclick = () => {
+    if (mobile && active && paused && !waiting) {
+        full(); // Request fullscreen directly from the user gesture.
+        audio();
+    }
+    togglePause();
+};
 document.addEventListener('visibilitychange', () => { if (document.hidden && active && !paused)
     togglePause(); });
 function resize() { let r = document.querySelector('#field').getBoundingClientRect(); let scale = Math.min(r.width / 960, r.height / 540); c.style.width = (mobile ? r.width : 960 * scale) + 'px'; c.style.height = (mobile ? r.height : 540 * scale) + 'px'; }
