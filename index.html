@@ -461,6 +461,33 @@ button {
     grid-row: 2;
   }
 }
+
+/* Mobile controls: 150% of original natural button widths. */
+@media (pointer: coarse) and (orientation: landscape) {
+  #start { width: calc(12ch + 27px); }
+  #pause { width: calc(7.5ch + 27px); margin-left: calc(2.5ch + 9px - 4px); }
+  #start, #pause { flex-shrink: 0; white-space: nowrap; }
+  footer { font-size: 12px; }
+}
+
+/* Mobile HUD: fixed character slots, right aligned, no extra row height. */
+@media (pointer: coarse) and (orientation: landscape) {
+  header { justify-content: flex-end; min-width: 0; container-type: inline-size; }
+  #hud {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 1ch;
+    font-size: min(20px, 5cqi);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-item { flex: none; }
+  .hud-value { text-align: right; }
+  .hud-item:nth-child(1) .hud-value { width: 2ch; }
+  .hud-item:nth-child(2) .hud-value { width: 9ch; }
+  .hud-item:nth-child(3) .hud-value { width: 7ch; }
+}
 </style>
 <header>
 <span id="hud">
@@ -525,7 +552,7 @@ button {
 <button id="again">Play again</button>
 </section>
 </div>
-<span id="introVersion">v7.6</span>
+<span id="introVersion">v7.8</span>
 <div id="introTools">
 <button id="introSound" aria-label="Mute music" title="Mute music">
 </button>
